@@ -1,0 +1,26 @@
+[{
+  "guid": "6b0f6a5e-3c0c-4c0e-9a53-0d1f6c1f7f42",
+  "name": "Collection Tagger",
+  "overview": "Tags titles by collection",
+  "description": "Tags the movies and series in the collections you choose.",
+  "owner": "ja443",
+  "category": "Metadata",
+  "versions": [
+    {
+      "version": "1.0.0.12",
+      "changelog": "First release.",
+      "targetAbi": "12.0.0.0",
+      "sourceUrl": "https://raw.githubusercontent.com/ja443/jellyfin-collection-tagger/main/releases/collection-tagger_1.0.0.12.zip",
+      "checksum": "4c25cf2d9c77e406eec9df3a7a93311c",
+      "timestamp": "2026-12-21T20:01:22Z"
+    },
+    {
+      "version": "1.0.0.10",
+      "changelog": "First release.",
+      "targetAbi": "10.11.0.0",
+      "sourceUrl": "https://raw.githubusercontent.com/ja443/jellyfin-collection-tagger/main/releases/collection-tagger_1.0.0.10.zip",
+      "checksum": "4c80a825c4271a59368d6787de16b127",
+      "timestamp": "2026-12-21T20:01:27Z"
+    }
+  ]
+}]

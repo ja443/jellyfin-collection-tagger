@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Collection Tagger</title>
+</head>
+<body>
+    <div id="CollectionTaggerPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="CollectionTaggerForm">
+                    <h2 class="sectionTitle">Collection Tagger</h2>
+                    <p>Every movie and series in a collection gets the tag next to it. For Lineup Guide, use <code>channel:</code> followed by the channel name, such as <code>channel:Retro Classics</code>.</p>
+                    <div id="ctRules"></div>
+                    <button is="emby-button" type="button" id="ctAdd" class="raised emby-button">
+                        <span>Add collection</span>
+                    </button>
+                    <div class="checkboxContainer checkboxContainer-withDescription" style="margin-top: 2em;">
+                        <label class="emby-checkbox-label">
+                            <input id="ctRemoveStale" type="checkbox" is="emby-checkbox" />
+                            <span>Remove the tag when a title leaves the collection</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">Only removes tags this plugin added. Tags you added by hand stay.</div>
+                    </div>
+                    <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                        <span>Save</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+        <script type="text/javascript">
+            (function () {
+                var pluginId = '6b0f6a5e-3c0c-4c0e-9a53-0d1f6c1f7f42';
+                var page = document.querySelector('#CollectionTaggerPage');
+                var rulesElement = page.querySelector('#ctRules');
+                var collections = [];
+
+                // Jellyfin returns ids with or without dashes depending on the endpoint.
+                function normalizeId(id) {
+                    return (id || '').replace(/-/g, '').toLowerCase();
+                }
+
+                function addRow(rule) {
+                    var row = document.createElement('div');
+                    row.className = 'ctRule';
+                    row.style.cssText = 'display: flex; flex-wrap: wrap; gap: 1em; align-items: flex-end; margin-bottom: 1em;';
+                    row.innerHTML =
+                        '<div class="selectContainer" style="flex: 1 1 14em; margin: 0;">' +
+                            '<select is="emby-select" class="ctCollection emby-select-withcolor" label="Collection" required></select>' +
+                        '</div>' +
+                        '<div class="inputContainer" style="flex: 1 1 14em; margin: 0;">' +
+                            '<input is="emby-input" class="ctTag" type="text" label="Tag" required />' +
+                        '</div>' +
+                        '<button is="emby-button" type="button" class="ctRemove raised emby-button"><span>Remove</span></button>';
+
+                    var select = row.querySelector('.ctCollection');
+                    var tag = row.querySelector('.ctTag');
+                    select.add(new Option('Choose a collection', ''));
+                    collections.forEach(function (c) {
+                        select.add(new Option(c.Name, normalizeId(c.Id)));
+                    });
+
+                    if (rule) {
+                        var id = normalizeId(rule.CollectionId);
+                        if (!collections.some(function (c) { return normalizeId(c.Id) === id; })) {
+                            var missing = new Option(rule.CollectionName + ' (not found)', id);
+                            missing.dataset.name = rule.CollectionName;
+                            select.add(missing);
+                        }
+                        select.value = id;
+                        tag.value = rule.Tag;
+                    }
+
+                    // Suggest a tag from the collection's name until the user types their own.
+                    var suggested = '';
+                    select.addEventListener('change', function () {
+                        if (select.value && tag.value === suggested) {
+                            suggested = 'channel:' + select.selectedOptions[0].text;
+                            tag.value = suggested;
+                        }
+                    });
+                    row.querySelector('.ctRemove').addEventListener('click', function () {
+                        row.remove();
+                    });
+                    rulesElement.appendChild(row);
+                }
+
+                function readRules() {
+                    return Array.from(rulesElement.querySelectorAll('.ctRule')).map(function (row) {
+                        var option = row.querySelector('.ctCollection').selectedOptions[0];
+                        return {
+                            CollectionId: option.value,
+                            CollectionName: option.dataset.name || option.text,
+                            Tag: row.querySelector('.ctTag').value.trim()
+                        };
+                    });
+                }
+
+                page.addEventListener('pageshow', function () {
+                    Dashboard.showLoadingMsg();
+                    Promise.all([
+                        ApiClient.getPluginConfiguration(pluginId),
+                        ApiClient.getItems(ApiClient.getCurrentUserId(), {
+                            IncludeItemTypes: 'BoxSet',
+                            Recursive: true,
+                            SortBy: 'SortName'
+                        })
+                    ]).then(function (results) {
+                        collections = results[1].Items;
+                        rulesElement.replaceChildren();
+                        results[0].Rules.forEach(addRow);
+                        page.querySelector('#ctRemoveStale').checked = results[0].RemoveStaleTags;
+                    }).catch(function () {
+                        Dashboard.alert('Could not load the settings. Reload the page to try again.');
+                    }).finally(function () {
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+
+                page.querySelector('#ctAdd').addEventListener('click', function () {
+                    addRow();
+                });
+
+                page.querySelector('#CollectionTaggerForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        config.Rules = readRules();
+                        config.RemoveStaleTags = page.querySelector('#ctRemoveStale').checked;
+                        return ApiClient.updatePluginConfiguration(pluginId, config);
+                    }).then(Dashboard.processPluginConfigurationUpdateResult).catch(function () {
+                        Dashboard.hideLoadingMsg();
+                        Dashboard.alert('Could not save the settings.');
+                    });
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>
